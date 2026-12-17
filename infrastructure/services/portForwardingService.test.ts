@@ -1810,6 +1810,54 @@ test("startPortForward forwards system agent settings", async () => {
   );
 });
 
+test("startPortForward resolves Vault settings for the target and jump hosts", async (t) => {
+  const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const storedSettings = new Map([
+    ["netcatty_hashicorp_vault_address_v1", "https://vault.example.test"],
+    ["netcatty_hashicorp_vault_oidc_path_v1", "oidc/custom"],
+  ]);
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => storedSettings.get(key) ?? null,
+      setItem: (key: string, value: string) => storedSettings.set(key, value),
+      removeItem: (key: string) => storedSettings.delete(key),
+    },
+  });
+  t.after(() => {
+    if (previousLocalStorage) Object.defineProperty(globalThis, "localStorage", previousLocalStorage);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  });
+
+  const bridge = installBridgeStub();
+  const vaultConfig = { enabled: true, secretPath: "kv/ssh/key" };
+  const jumpHost = host({
+    id: "jump-vault",
+    hashicorpVault: { ...vaultConfig },
+  });
+  const result = await startPortForward(
+    rule({ id: "rule-vault" }),
+    host({ hashicorpVault: { ...vaultConfig }, hostChain: { hostIds: ["jump-vault"] } }),
+    [jumpHost],
+    [],
+    [],
+    () => undefined,
+  );
+
+  assert.equal(result.success, true);
+  assert.deepEqual(bridge.getOptions()?.hashicorpVault, {
+    ...vaultConfig,
+    address: "https://vault.example.test",
+    oidcPath: "oidc/custom",
+  });
+  const jumpHosts = bridge.getOptions()?.jumpHosts as Array<Record<string, unknown>>;
+  assert.deepEqual(jumpHosts[0]?.hashicorpVault, {
+    ...vaultConfig,
+    address: "https://vault.example.test",
+    oidcPath: "oidc/custom",
+  });
+});
+
 test("startPortForward drops stale identity paths for password-only auth", async () => {
   const bridge = installBridgeStub();
   const jumpHost = host({

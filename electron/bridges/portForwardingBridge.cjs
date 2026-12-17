@@ -6,6 +6,7 @@
 const net = require("node:net");
 const { createSocks5RequestParser } = require("./socks5Request.cjs");
 const keyboardInteractiveHandler = require("./keyboardInteractiveHandler.cjs");
+const hashicorpVaultBridge = require("./hashicorpVaultBridge.cjs");
 const { remoteSoftwareRequiresSingleChannel } = require("../../domain/singleChannelSshBanner.shared.cjs");
 const hostKeyVerifier = require("./hostKeyVerifier.cjs");
 const {
@@ -1190,6 +1191,7 @@ async function startPortForward(event, payload, { bindChannels = bindPortForward
     password,
     totp,
     privateKey,
+    hashicorpVault,
     publicKey,
     certificate,
     keyId,
@@ -1466,6 +1468,16 @@ async function startPortForward(event, payload, { bindChannels = bindPortForward
       enhanceAuthOptionsForFido,
       looksLikeSkOpenSshMaterial,
     } = require("./sshAuthHelper.cjs");
+    const useVaultKey = authMethod !== "password"
+      && hashicorpVault?.enabled === true
+      && hashicorpVaultBridge.hasConfiguredSecretPath(hashicorpVault);
+    const vaultPrivateKey = useVaultKey
+      ? await hashicorpVaultBridge.fetchPrivateKey(hashicorpVault, {
+        onLoginStart: () => sendStatus("connecting", "Waiting for Vault login..."),
+        onLoginEnd: () => sendStatus("connecting", "Vault login completed"),
+      })
+      : null;
+    const privateKeyForAuth = vaultPrivateKey ?? privateKey;
     const prep = await enhanceAuthOptionsForFido({
       useSshAgent,
       agentPublicKeys,
@@ -1474,7 +1486,7 @@ async function startPortForward(event, payload, { bindChannels = bindPortForward
       identitiesOnly,
       addKeysToAgent,
       useKeychain,
-      privateKey,
+      privateKey: privateKeyForAuth,
       certificate,
       hostname,
       port,
@@ -1492,7 +1504,7 @@ async function startPortForward(event, payload, { bindChannels = bindPortForward
     releasePreparedFidoAgent = systemAuthAgent
       ? require("./attachFidoAgentRelease.cjs").attachFidoAgentRelease(conn, systemAuthAgent)
       : null;
-    const identityFile = !privateKey && !systemAuthAgent
+    const identityFile = !privateKeyForAuth && !systemAuthAgent
       ? await loadFirstIdentityFileForAuth({
         sender,
         identityFilePaths,
@@ -1505,16 +1517,16 @@ async function startPortForward(event, payload, { bindChannels = bindPortForward
         },
       })
       : null;
-    const inlineKey = privateKey
-      && !systemAuthAgent
-      && !looksLikeSkOpenSshMaterial(privateKey)
+    const inlineKey = privateKeyForAuth
+      && (!systemAuthAgent || vaultPrivateKey)
+      && !looksLikeSkOpenSshMaterial(privateKeyForAuth)
       ? await preparePrivateKeyForAuth({
         sender,
-        privateKey,
-        keyId,
-        keyName: keyId || username,
+        privateKey: privateKeyForAuth,
+        keyId: vaultPrivateKey ? undefined : keyId,
+        keyName: vaultPrivateKey ? "HashiCorp Vault" : keyId || username,
         hostname,
-        initialPassphrase: passphrase,
+        initialPassphrase: vaultPrivateKey ? undefined : passphrase,
         passphraseSignal: passphraseAbortController.signal,
         logPrefix: "[PortForward]",
       })

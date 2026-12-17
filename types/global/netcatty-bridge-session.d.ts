@@ -220,6 +220,7 @@ declare global {
       password?: string;
       totp?: NetcattyTotpConfig;
       privateKey?: string;
+      hashicorpVault?: HashicorpVaultConfig;
       certificate?: string;
       publicKey?: string;
       keyId?: string;

@@ -11,6 +11,7 @@ import {
   selectStartablePortForwardingRules,
   selectStoppablePortForwardingRules,
 } from '../../domain/portForwardingBulkActions';
+import { resolveHashicorpVaultConfig } from '../../domain/hashicorpVault';
 import {
   computePortForwardReconnectDelayMs,
   formatPortForwardReconnectMessage,
@@ -21,7 +22,16 @@ import { buildSshConnectionCredentials } from '../../domain/sshConnectionCredent
 import { logger } from '../../lib/logger';
 import { localStorageAdapter } from '../persistence/localStorageAdapter';
 import { STORAGE_KEY_PF_RECONNECT_CANCEL } from '../config/storageKeys';
+import { readHashicorpVaultGlobalSettings } from './hashicorpVaultGlobalSettings';
 import { netcattyBridge } from './netcattyBridge';
+
+const resolveHostHashicorpVaultConfig = (config: Host['hashicorpVault']) => {
+  if (!config?.enabled || !config.secretPath?.trim()) return config;
+  return resolveHashicorpVaultConfig(
+    { ...config, secretPath: config.secretPath.trim() },
+    readHashicorpVaultGlobalSettings(),
+  );
+};
 
 export interface PortForwardingConnection {
   ruleId: string;
@@ -993,11 +1003,19 @@ export const startPortForward = async (
       formatMissingJumpHostsError: (missingJumpHostIds) =>
         `Missing jump host configuration for host chain: ${missingJumpHostIds.join(", ")}`,
     });
+    const resolvedSshCredentials = {
+      ...sshCredentials,
+      hashicorpVault: resolveHostHashicorpVaultConfig(sshCredentials.hashicorpVault),
+      jumpHosts: sshCredentials.jumpHosts?.map((jumpHost) => ({
+        ...jumpHost,
+        hashicorpVault: resolveHostHashicorpVaultConfig(jumpHost.hashicorpVault),
+      })),
+    };
     const {
       publicKey: _publicKey,
       keySource: _keySource,
       ...portForwardSshCredentials
-    } = sshCredentials;
+    } = resolvedSshCredentials;
 
     // Subscribe to status updates first
     let expectedTunnelId = tunnelId;

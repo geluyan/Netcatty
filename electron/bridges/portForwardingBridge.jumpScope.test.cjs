@@ -17,10 +17,12 @@ function createSender(onSend = () => {}) {
   };
 }
 
-function loadBridgeWithMocks(t, { systemAgent = false, chainError = null } = {}) {
+function loadBridgeWithMocks(t, { systemAgent = false, chainError = null, vaultKey } = {}) {
   const originalLoad = Module._load;
   let capturedChainOptions = null;
   let capturedConnectOptions = null;
+  let capturedVaultConfig = null;
+  let capturedPreparedPrivateKey = null;
   let connectedClient = null;
   let capturedSystemAgentOptions = null;
   let physicalDialCount = 0;
@@ -60,6 +62,15 @@ function loadBridgeWithMocks(t, { systemAgent = false, chainError = null } = {})
   }
 
   Module._load = function patchedLoad(request, parent, isMain) {
+    if (request === "./hashicorpVaultBridge.cjs" && vaultKey !== undefined) {
+      return {
+        hasConfiguredSecretPath: (config) => !!config.secretPath,
+        fetchPrivateKey: async (config) => {
+          capturedVaultConfig = config;
+          return vaultKey;
+        },
+      };
+    }
     if (request === "ssh2") {
       return {
         Client: MockSshClient,
@@ -96,22 +107,32 @@ function loadBridgeWithMocks(t, { systemAgent = false, chainError = null } = {})
         },
       };
     }
-    if (request === "./sshAuthHelper.cjs" && systemAgent) {
+    if (request === "./sshAuthHelper.cjs" && (systemAgent || vaultKey !== undefined)) {
       const helper = originalLoad.call(this, request, parent, isMain);
       return {
         ...helper,
-        findAllDefaultPrivateKeys: async () => [{
-          keyName: "id_ed25519",
-          keyPath: "/home/alice/.ssh/id_ed25519",
-          privateKey: "PRIVATE KEY",
-        }],
-        prepareSystemSshAgentForAuth: async (options) => {
-          capturedSystemAgentOptions = options;
-          return {
-            getIdentities(callback) { callback(null, []); },
-            sign() {},
-          };
-        },
+        ...(systemAgent ? {
+          findAllDefaultPrivateKeys: async () => [{
+            keyName: "id_ed25519",
+            keyPath: "/home/alice/.ssh/id_ed25519",
+            privateKey: "PRIVATE KEY",
+          }],
+          prepareSystemSshAgentForAuth: async (options) => {
+            capturedSystemAgentOptions = options;
+            return {
+              getIdentities(callback) { callback(null, []); },
+              sign() {},
+            };
+          },
+        } : {}),
+        ...(vaultKey !== undefined ? {
+          enhanceAuthOptionsForFido: async (options) => ({ ...options, useFidoAgent: false }),
+          looksLikeSkOpenSshMaterial: () => false,
+          preparePrivateKeyForAuth: async ({ privateKey }) => {
+            capturedPreparedPrivateKey = privateKey;
+            return { privateKey: `prepared:${privateKey}` };
+          },
+        } : {}),
       };
     }
     return originalLoad.call(this, request, parent, isMain);
@@ -130,6 +151,8 @@ function loadBridgeWithMocks(t, { systemAgent = false, chainError = null } = {})
     bridge,
     getCapturedChainOptions: () => capturedChainOptions,
     getCapturedConnectOptions: () => capturedConnectOptions,
+    getCapturedVaultConfig: () => capturedVaultConfig,
+    getCapturedPreparedPrivateKey: () => capturedPreparedPrivateKey,
     getConnectedClient: () => connectedClient,
     getCapturedSystemAgentOptions: () => capturedSystemAgentOptions,
     getPhysicalDialCount: () => physicalDialCount,
@@ -258,6 +281,47 @@ test("port forwarding routes jump-host keyboard-interactive prompts through the 
     assert.deepEqual(getConnectedClient()?.socketTimeouts, [0]);
   } finally {
     await bridge.stopPortForward(event, { tunnelId: "pf-jump-scope" });
+  }
+});
+
+test("port forwarding uses a configured Vault key for target authentication", async (t) => {
+  const vaultConfig = {
+    enabled: true,
+    address: "https://vault.example.test",
+    secretPath: "kv/ssh/key",
+  };
+  const {
+    bridge,
+    getCapturedConnectOptions,
+    getCapturedVaultConfig,
+    getCapturedPreparedPrivateKey,
+  } = loadBridgeWithMocks(t, { vaultKey: "vault-private-key" });
+  const event = { sender: createSender() };
+
+  try {
+    const result = await bridge.startPortForward(event, {
+      tunnelId: "pf-vault-key",
+      type: "local",
+      localPort: 0,
+      bindAddress: "127.0.0.1",
+      remoteHost: "127.0.0.1",
+      remotePort: 3306,
+      hostname: "db.internal",
+      port: 22,
+      username: "dbuser",
+      authMethod: "key",
+      privateKey: "saved-private-key",
+      hashicorpVault: vaultConfig,
+      useSshAgent: false,
+      verifyHostKeys: false,
+    });
+
+    assert.equal(result.success, true);
+    assert.equal(getCapturedVaultConfig(), vaultConfig);
+    assert.equal(getCapturedPreparedPrivateKey(), "vault-private-key");
+    assert.equal(getCapturedConnectOptions()?.privateKey, "prepared:vault-private-key");
+  } finally {
+    await bridge.stopPortForward(event, { tunnelId: "pf-vault-key" });
   }
 });
 

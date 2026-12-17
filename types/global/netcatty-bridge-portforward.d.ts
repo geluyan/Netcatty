@@ -18,6 +18,7 @@ declare global {
     password?: string;
     totp?: NetcattyTotpConfig;
     privateKey?: string;
+    hashicorpVault?: HashicorpVaultConfig;
     certificate?: string;
     keyId?: string;
     passphrase?: string;

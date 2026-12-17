@@ -973,6 +973,7 @@ function getExecCommandApi() {
     _execCommandApi = createExecCommandApi({
       get SSHClient() { return getSsh2().Client; },
       get NetcattyAgent() { return getNetcattyAgentCtor(); },
+      hashicorpVaultBridge,
       randomUUID, console, setTimeout, clearTimeout, Error,
       findAllDefaultPrivateKeysFromHelper, preparePrivateKeyForAuth, loadIdentityFileForAuth,
       prepareSystemSshAgentForAuth, getAvailableAgentSocket,

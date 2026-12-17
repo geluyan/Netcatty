@@ -10,7 +10,9 @@ import {
 import { hasBridgeSshCredentials, resolveBridgeKeyAuth, resolveBridgeSshAgentAuth, resolveHostAuth } from "../domain/sshAuth";
 import { resolveHostSshConnectionTimeouts } from "../domain/sshConnectionTimeouts";
 import { connectionTotpFields } from "../domain/totpConfig";
+import { resolveHashicorpVaultConfig } from "../domain/hashicorpVault";
 import { cn } from "../lib/utils";
+import { useHashicorpVaultGlobalSettings } from "../application/state/useHashicorpVaultGlobalSettings";
 import { Button } from "./ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { Input } from "./ui/input";
@@ -46,6 +48,7 @@ export const KeychainExportPanel: React.FC<KeychainExportPanelProps> = ({
   onSaveHost,
   closePanel,
 }) => {
+  const { settings: hashicorpVaultSettings } = useHashicorpVaultGlobalSettings();
   const hasPublicKey = hasExportablePublicKey(panel.key?.publicKey);
   const exportDisabled = isKeychainExportDisabled({
     exportHost,
@@ -268,6 +271,16 @@ export const KeychainExportPanel: React.FC<KeychainExportPanelProps> = ({
                         authMethod: exportAuth.authMethod,
                         password: exportPassword,
                         privateKey: exportKeyAuth.privateKey,
+                        hashicorpVault: effectiveExportHost.hashicorpVault?.enabled
+                          && effectiveExportHost.hashicorpVault.secretPath?.trim()
+                          ? resolveHashicorpVaultConfig(
+                            {
+                              ...effectiveExportHost.hashicorpVault,
+                              secretPath: effectiveExportHost.hashicorpVault.secretPath.trim(),
+                            },
+                            hashicorpVaultSettings,
+                          )
+                          : effectiveExportHost.hashicorpVault,
                         certificate: exportAuth.key?.certificate,
                         publicKey: exportAuth.key?.publicKey,
                         keyId: exportAuth.keyId,

@@ -14,6 +14,8 @@ function createHarness({ identitiesOnly }) {
     endCount: 0,
     authConfig: null,
     agentSocketChecks: 0,
+    vaultConfig: null,
+    preparedPrivateKey: null,
   };
 
   class MockSSHClient extends EventEmitter {
@@ -51,8 +53,9 @@ function createHarness({ identitiesOnly }) {
       calls.defaultKeyScans += 1;
       return [{ privateKey: "default-key" }];
     },
-    preparePrivateKeyForAuth: async () => {
+    preparePrivateKeyForAuth: async ({ privateKey }) => {
       calls.inlineKeyLoads += 1;
+      calls.preparedPrivateKey = privateKey;
       return { privateKey: "inline-key" };
     },
     loadIdentityFileForAuth: async () => {
@@ -74,10 +77,47 @@ function createHarness({ identitiesOnly }) {
       connectOptions.authHandler = authConfig.authHandler;
     },
     createKeyboardInteractiveHandler: () => () => {},
+    hashicorpVaultBridge: {
+      hasConfiguredSecretPath: (config) => !!config.secretPath,
+      fetchPrivateKey: async (config) => {
+        calls.vaultConfig = config;
+        return "vault-private-key";
+      },
+    },
   });
 
   return { api, calls, preparedAgent };
 }
+
+test("execCommand prefers a configured Vault key for the target connection", async () => {
+  const { api, calls } = createHarness({ identitiesOnly: false });
+  const vaultConfig = {
+    enabled: true,
+    address: "https://vault.example.test",
+    secretPath: "kv/ssh/key",
+  };
+
+  await assert.rejects(
+    () => api.execCommand(
+      { sender: {} },
+      {
+        hostname: "example.test",
+        username: "alice",
+        command: "true",
+        authMethod: "key",
+        privateKey: "saved-private-key",
+        hashicorpVault: vaultConfig,
+        useSshAgent: false,
+        timeout: 10,
+      },
+    ),
+    /stop after options capture/,
+  );
+
+  assert.equal(calls.vaultConfig, vaultConfig);
+  assert.equal(calls.preparedPrivateKey, "vault-private-key");
+  assert.equal(calls.connectOptions.privateKey, "inline-key");
+});
 
 test("execCommand disables an unavailable optional agent before automatic fallback", async () => {
   const { api, calls } = createHarness({ identitiesOnly: false });

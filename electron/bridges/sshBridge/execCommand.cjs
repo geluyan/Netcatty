@@ -13,13 +13,24 @@ function createExecCommandApi(ctx) {
       const sender = event.sender;
       const sessionId = payload.sessionId || randomUUID();
       const hasCertificate = typeof payload.certificate === "string" && payload.certificate.trim().length > 0;
+      const vaultConfig = payload.hashicorpVault;
+      const useVaultKey = payload.authMethod !== "password"
+        && vaultConfig?.enabled === true
+        && hashicorpVaultBridge.hasConfiguredSecretPath(vaultConfig);
+      const vaultPrivateKey = useVaultKey
+        ? await hashicorpVaultBridge.fetchPrivateKey(vaultConfig)
+        : null;
+      const privateKeyForAuth = vaultPrivateKey ?? payload.privateKey;
       const fallbackAgentSocket = payload.useSshAgent === false
         ? null
         : payload.useSshAgent === true
           ? undefined
           : await getAvailableAgentSocket();
       const { enhanceAuthOptionsForFido } = require("../sshAuthHelper.cjs");
-      const prep = await enhanceAuthOptionsForFido(payload, sender);
+      const prep = await enhanceAuthOptionsForFido(
+        privateKeyForAuth ? { ...payload, privateKey: privateKeyForAuth } : payload,
+        sender,
+      );
       const isFido = prep.useFidoAgent === true;
       const systemAuthAgent = (hasCertificate && !isFido)
         ? null
@@ -29,19 +40,19 @@ function createExecCommandApi(ctx) {
         : [];
       let identityFilePrivateKey = null;
       let identityFilePassphrase = null;
-      const inlineKey = payload.privateKey && !systemAuthAgent
+      const inlineKey = privateKeyForAuth && (!systemAuthAgent || vaultPrivateKey)
         ? await preparePrivateKeyForAuth({
           sender,
-          privateKey: payload.privateKey,
-          keyId: payload.keyId,
-          keyName: payload.keyId || payload.username,
+          privateKey: privateKeyForAuth,
+          keyId: vaultPrivateKey ? undefined : payload.keyId,
+          keyName: vaultPrivateKey ? "HashiCorp Vault" : payload.keyId || payload.username,
           hostname: payload.hostname,
-          initialPassphrase: payload.passphrase,
+          initialPassphrase: vaultPrivateKey ? undefined : payload.passphrase,
           logPrefix: "[SSH Exec]",
         })
         : null;
     
-      if (!payload.privateKey && !systemAuthAgent && payload.identityFilePaths?.length > 0) {
+      if (!privateKeyForAuth && !systemAuthAgent && payload.identityFilePaths?.length > 0) {
         for (const keyPath of payload.identityFilePaths) {
           try {
             const identityFile = await loadIdentityFileForAuth({

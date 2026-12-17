@@ -28,6 +28,7 @@ function getNetcattyAgentCtor() {
 }
 const keyboardInteractiveHandler = require("./keyboardInteractiveHandler.cjs");
 const passphraseHandler = require("./passphraseHandler.cjs");
+const hashicorpVaultBridge = require("./hashicorpVaultBridge.cjs");
 const fidoPromptHandler = require("./fidoPromptHandler.cjs");
 const hostKeyVerifier = require("./hostKeyVerifier.cjs");
 let _proxyUtilsMod = null;
@@ -549,7 +550,22 @@ async function connectThroughChain(event, options, jumpHosts, targetHost, target
           },
         }, `[Chain] Hop ${i + 1}:`);
 
-      const identityFile = !jump.privateKey && !systemAuthAgent
+      const vaultConfig = jump.hashicorpVault;
+      const useVaultKey = jump.authMethod !== "password"
+        && vaultConfig?.enabled === true
+        && hashicorpVaultBridge.hasConfiguredSecretPath(vaultConfig);
+      const vaultPrivateKey = useVaultKey
+        ? await hashicorpVaultBridge.fetchPrivateKey(vaultConfig, {
+          onLoginStart: () => sendProgress(
+            i + 1, totalHops + 1, hopLabel, "auth-attempt", "waiting for Vault login...",
+          ),
+          onLoginEnd: () => sendProgress(
+            i + 1, totalHops + 1, hopLabel, "auth-attempt", "Vault login completed",
+          ),
+        })
+        : null;
+      const privateKeyForAuth = vaultPrivateKey ?? jump.privateKey;
+      const identityFile = !privateKeyForAuth && !systemAuthAgent
         ? await loadFirstIdentityFileForAuth({
           sender,
           identityFilePaths: jump.identityFilePaths,
@@ -576,16 +592,16 @@ async function connectThroughChain(event, options, jumpHosts, targetHost, target
           },
         })
         : null;
-      const inlineKey = jump.privateKey
-        && !systemAuthAgent
-        && !looksLikeSkOpenSshMaterial(jump.privateKey)
+      const inlineKey = privateKeyForAuth
+        && (!systemAuthAgent || vaultPrivateKey)
+        && !looksLikeSkOpenSshMaterial(privateKeyForAuth)
         ? await preparePrivateKeyForAuth({
           sender,
-          privateKey: jump.privateKey,
-          keyId: jump.keyId,
-          keyName: jump.keyId || jump.label || jump.username,
+          privateKey: privateKeyForAuth,
+          keyId: vaultPrivateKey ? undefined : jump.keyId,
+          keyName: vaultPrivateKey ? "HashiCorp Vault" : jump.keyId || jump.label || jump.username,
           hostname: hopLabel,
-          initialPassphrase: jump.passphrase,
+          initialPassphrase: vaultPrivateKey ? undefined : jump.passphrase,
           passphraseSignal: options._passphraseSignal,
           sessionId: options.sessionId,
           bootEpoch: options.bootEpoch,
@@ -917,6 +933,7 @@ function getStartSessionApi() {
       get SSHClient() { return getSsh2().Client; },
       get sshUtils() { return getSsh2().utils; },
       get NetcattyAgent() { return getNetcattyAgentCtor(); },
+      hashicorpVaultBridge,
       get iconv() { return getIconv(); },
       keyboardInteractiveHandler, passphraseHandler, hostKeyVerifier,
       quoteShellArg,

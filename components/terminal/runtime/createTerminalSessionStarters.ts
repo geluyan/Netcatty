@@ -66,6 +66,8 @@ import { resolveHostSshConnectionTimeouts } from "../../../domain/sshConnectionT
 import { isPluginHostProtocol, sanitizePluginConnection } from "../../../domain/pluginConnection";
 import { hydrateVaultStoredKeys } from "../../../infrastructure/persistence/secureFieldAdapter";
 import { buildSftpHostCredentials } from "../../../application/state/sftp/useSftpHostCredentials";
+import { resolveHashicorpVaultConfig } from "../../../domain/hashicorpVault";
+import { readHashicorpVaultGlobalSettings } from "../../../infrastructure/services/hashicorpVaultGlobalSettings";
 
 const collectConnectKeyIds = (
   host: Host,
@@ -89,6 +91,14 @@ const collectConnectKeyIds = (
   addHostKeyId(host, pendingAuth);
   for (const jumpHost of jumpHosts) addHostKeyId(jumpHost);
   return ids;
+};
+
+const resolveHostHashicorpVaultConfig = (config: Host["hashicorpVault"]) => {
+  if (!config?.enabled || !config.secretPath?.trim()) return config;
+  return resolveHashicorpVaultConfig(
+    { ...config, secretPath: config.secretPath.trim() },
+    readHashicorpVaultGlobalSettings(),
+  );
 };
 
 const hydrateConnectKeysIfNeeded = (
@@ -523,6 +533,7 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
       const jumpPassword = sanitizeCredentialValue(rawJumpPassword);
       const jumpPrivateKey = sanitizeCredentialValue(rawJumpPrivateKey);
       const jumpPassphrase = sanitizeCredentialValue(rawJumpPassphrase);
+      const jumpHashicorpVault = resolveHostHashicorpVaultConfig(jumpHost.hashicorpVault);
       const jumpAllowsLocalIdentityFallback = !jumpAuth.keyId;
       const jumpReferenceKeyPath = jumpAuth.authMethod === "password"
         ? undefined
@@ -535,8 +546,11 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
             ? jumpHost.identityFilePaths
             : undefined;
       const jumpAgentAuth = resolveBridgeSshAgentAuth(jumpHost, jumpKey, jumpAuth.authMethod);
+      const hasConfiguredJumpVaultKey = jumpAuth.authMethod !== "password"
+        && jumpHashicorpVault?.enabled === true
+        && Boolean(jumpHashicorpVault.secretPath?.trim());
       const hasJumpKeyMaterial = Boolean(
-        jumpAgentAuth.useSshAgent || jumpPrivateKey || jumpIdentityFilePaths?.length,
+        jumpAgentAuth.useSshAgent || jumpPrivateKey || jumpIdentityFilePaths?.length || hasConfiguredJumpVaultKey,
       );
       const hasConfiguredJumpProxyEndpoint =
         index === 0 &&
@@ -583,6 +597,7 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
         publicKey: jumpKey?.publicKey,
         keyId: jumpAuth.keyId,
         keySource: jumpKey?.source,
+        hashicorpVault: jumpHashicorpVault,
         label: jumpHost.label,
         proxy: hasUsableProxyConfig(jumpHost.proxyConfig)
           ? resolveProxyConfigAuth(jumpHost.proxyConfig, ctx.identities)
@@ -736,6 +751,7 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
 
     try {
       const termEnv = buildTermEnv(ctx.host, ctx.terminalSettings);
+      const hashicorpVault = resolveHostHashicorpVaultConfig(ctx.host.hashicorpVault);
 
       const authMethod = resolvedAuth.authMethod;
       const allowsLocalIdentityFallback = !resolvedAuth.keyId;
@@ -823,6 +839,7 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
           keyId: attempt.key?.id,
           keyLabel: attempt.key?.label,
           keySource: attempt.key?.source,
+          hashicorpVault,
           passphrase: attempt.key
             ? (effectivePassphrase || sanitizeCredentialValue(attempt.key.passphrase))
             : undefined,
@@ -1495,6 +1512,7 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
         const jumpPassword = sanitizeCredentialValue(rawJumpPassword);
         const jumpPrivateKey = sanitizeCredentialValue(rawJumpPrivateKey);
         const jumpPassphrase = sanitizeCredentialValue(rawJumpPassphrase);
+        const jumpHashicorpVault = resolveHostHashicorpVaultConfig(jumpHost.hashicorpVault);
 
         if (hasUsableProxyConfig(jumpHost.proxyConfig)) {
           unsupportedJumpProxies.push(jumpHost.label || jumpHost.hostname);
@@ -1506,6 +1524,9 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
           Boolean(jumpKey && unreadableKeyIds.has(jumpKey.id)) ||
           isEncryptedCredentialPlaceholder(rawJumpPassphrase);
         const jumpAgentAuth = resolveBridgeSshAgentAuth(jumpHost, jumpKey, jumpAuth.authMethod);
+        const hasConfiguredJumpVaultKey = jumpAuth.authMethod !== "password"
+          && jumpHashicorpVault?.enabled === true
+          && Boolean(jumpHashicorpVault.secretPath?.trim());
         if (
           jumpAuth.authMethod !== "auto"
           && hasEncryptedJumpCredential
@@ -1513,6 +1534,7 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
           && !jumpPrivateKey
           && !jumpPassphrase
           && !jumpAgentAuth.useSshAgent
+          && !hasConfiguredJumpVaultKey
         ) {
           jumpHostsWithUnavailableCredentials.push(jumpHost.label || jumpHost.hostname);
         }
@@ -1551,6 +1573,7 @@ export const createTerminalSessionStarters = (ctx: TerminalSessionStartersContex
           passphrase: jumpAgentAuth.useSshAgent && !jumpKey?.certificate ? undefined : jumpPassphrase,
           keyId: jumpAuth.keyId,
           keySource: jumpKey?.source,
+          hashicorpVault: jumpHashicorpVault,
           label: jumpHost.label,
           identityFilePaths: jumpIdentityFilePaths,
           ...jumpAgentAuth,

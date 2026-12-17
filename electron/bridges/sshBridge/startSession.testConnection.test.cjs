@@ -313,6 +313,59 @@ test("test mode keeps key-only non-MFA hosts on the single key credential", asyn
   assert.deepEqual(calls.connectOptions.authHandler, ["publickey"]);
 });
 
+test("terminal uses a configured HashiCorp Vault key as the inline key", async () => {
+  let fetchedConfig;
+  const { api, calls, sender } = createHarness({
+    onConnect: (conn) => {
+      queueMicrotask(() => conn.emit("ready"));
+    },
+    ctxOverrides: {
+      hashicorpVaultBridge: {
+        hasConfiguredSecretPath: (config) => Boolean(config.secretPath?.trim()),
+        fetchPrivateKey: async (config) => {
+          fetchedConfig = config;
+          return "VAULT PRIVATE KEY";
+        },
+      },
+      preparePrivateKeyForAuth: async ({ privateKey }) => ({ privateKey }),
+    },
+  });
+  const vaultConfig = { enabled: true, secretPath: "team/app/root" };
+
+  await api.startSSHSession({ sender }, keyOnlyOptions({ hashicorpVault: vaultConfig }));
+
+  assert.equal(fetchedConfig, vaultConfig);
+  assert.equal(calls.connectOptions.privateKey, "VAULT PRIVATE KEY");
+  assert.deepEqual(calls.connectOptions.authHandler, ["publickey"]);
+});
+
+test("terminal does not fetch a Vault key without a configured secret path", async () => {
+  let fetchCalled = false;
+  const { api, calls, sender } = createHarness({
+    onConnect: (conn) => {
+      queueMicrotask(() => conn.emit("ready"));
+    },
+    ctxOverrides: {
+      hashicorpVaultBridge: {
+        hasConfiguredSecretPath: (config) => Boolean(config.secretPath?.trim()),
+        fetchPrivateKey: async () => {
+          fetchCalled = true;
+          return "VAULT PRIVATE KEY";
+        },
+      },
+      preparePrivateKeyForAuth: async ({ privateKey }) => ({ privateKey }),
+    },
+  });
+
+  await api.startSSHSession(
+    { sender },
+    keyOnlyOptions({ hashicorpVault: { enabled: true, secretPath: "  " } }),
+  );
+
+  assert.equal(fetchCalled, false);
+  assert.equal(calls.connectOptions.privateKey, "PRIVATE KEY");
+});
+
 test("test mode includes keyboard-interactive for key-only hosts with TOTP", async () => {
   const { api, calls, sender } = keyOnlyHarness();
 

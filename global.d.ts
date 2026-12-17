@@ -69,6 +69,7 @@ declare global {
     publicKey?: string;
     keyId?: string;
     keySource?: 'generated' | 'imported' | 'reference';
+    hashicorpVault?: HashicorpVaultConfig;
     label?: string; // Display label for UI
     proxy?: NetcattyProxyConfig;
     identityFilePaths?: string[];
@@ -116,6 +117,7 @@ declare global {
     publicKey?: string; // OpenSSH public key line
     keyId?: string;
     keySource?: 'generated' | 'imported' | 'reference';
+    hashicorpVault?: HashicorpVaultConfig;
     agentForwarding?: boolean;
     x11Forwarding?: boolean;
     x11Display?: string;

@@ -1710,7 +1710,22 @@ function createStartSessionApi(ctx) {
         // so leaving this promise briefly unawaited cannot surface an unhandled
         // rejection even if the key prep throws first.
         const defaultKeysPromise = findAllDefaultPrivateKeys();
-        const identityFile = options.authMethod !== "password" && !options.privateKey && !systemAuthAgent
+        const vaultConfig = options.hashicorpVault;
+        const useVaultKey = options.authMethod !== "password"
+          && vaultConfig?.enabled === true
+          && hashicorpVaultBridge.hasConfiguredSecretPath(vaultConfig);
+        const vaultPrivateKey = useVaultKey
+          ? await hashicorpVaultBridge.fetchPrivateKey(vaultConfig, {
+            onLoginStart: () => sendProgress(
+              totalHops, totalHops, targetProgressLabel, "auth-attempt", "waiting for Vault login...",
+            ),
+            onLoginEnd: () => sendProgress(
+              totalHops, totalHops, targetProgressLabel, "auth-attempt", "Vault login completed",
+            ),
+          })
+          : null;
+        const privateKeyForAuth = vaultPrivateKey ?? options.privateKey;
+        const identityFile = options.authMethod !== "password" && !privateKeyForAuth && !systemAuthAgent
           ? await loadFirstIdentityFileForAuth({
             sender,
             identityFilePaths: options.identityFilePaths,
@@ -1735,16 +1750,16 @@ function createStartSessionApi(ctx) {
           })
           : null;
         const inlineKey = options.authMethod !== "password"
-          && options.privateKey
-          && !systemAuthAgent
-          && !looksLikeSkOpenSshMaterial(options.privateKey)
+          && privateKeyForAuth
+          && (!systemAuthAgent || vaultPrivateKey)
+          && !looksLikeSkOpenSshMaterial(privateKeyForAuth)
           ? await preparePrivateKeyForAuth({
             sender,
-            privateKey: options.privateKey,
-            keyId: options.keyId,
-            keyName: options.keyId || options.username,
+            privateKey: privateKeyForAuth,
+            keyId: vaultPrivateKey ? undefined : options.keyId,
+            keyName: vaultPrivateKey ? "HashiCorp Vault" : options.keyId || options.username,
             hostname: options.hostname,
-            initialPassphrase: effectivePassphrase,
+            initialPassphrase: vaultPrivateKey ? undefined : effectivePassphrase,
             passphraseSignal: options._passphraseSignal,
             sessionId,
             bootEpoch: options.bootEpoch,

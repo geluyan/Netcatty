@@ -17,6 +17,20 @@ const host = (overrides: Partial<Host> = {}): Host => ({
   ...overrides,
 });
 
+const withLocalStorage = <T>(run: () => T): T => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  });
+  try {
+    return run();
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete (globalThis as typeof globalThis & { localStorage?: Storage }).localStorage;
+  }
+};
+
 test("SFTP credentials follow the temporary deploy identity on a root profile", () => {
   const identities = [
     { id: "root-id", label: "root", username: "root", authMethod: "password", password: "bad-root", created: 0 },
@@ -77,6 +91,39 @@ test("buildSftpHostCredentials forwards system agent settings for target and jum
   assert.equal(credentials.jumpHosts?.[0]?.useSshAgent, true);
   assert.deepEqual(credentials.jumpHosts?.[0]?.identityFilePaths, ["~/.ssh/jump"]);
   assert.equal(credentials.jumpHosts?.[0]?.identitiesOnly, true);
+});
+
+test("buildSftpHostCredentials forwards HashiCorp Vault settings for target and jump hosts", () => {
+  const jump = host({
+    id: "jump-1",
+    hashicorpVault: {
+      enabled: true,
+      address: "https://vault-jump.example.com",
+      secretPath: "bastions/jump",
+    },
+  });
+  const target = host({
+    hostChain: { hostIds: ["jump-1"] },
+    hashicorpVault: {
+      enabled: true,
+      address: "https://vault-target.example.com",
+      secretPath: "apps/target",
+    },
+  });
+
+  const credentials = withLocalStorage(() =>
+    buildSftpHostCredentials({
+      host: target,
+      hosts: [jump],
+      keys: [],
+      identities: [],
+    }),
+  );
+
+  assert.equal(credentials.hashicorpVault?.address, "https://vault-target.example.com");
+  assert.equal(credentials.hashicorpVault?.secretPath, "apps/target");
+  assert.equal(credentials.jumpHosts?.[0]?.hashicorpVault?.address, "https://vault-jump.example.com");
+  assert.equal(credentials.jumpHosts?.[0]?.hashicorpVault?.secretPath, "bastions/jump");
 });
 
 test("buildSftpHostCredentials forwards target and jump-host timeouts", () => {

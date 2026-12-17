@@ -47,6 +47,7 @@ export interface SshJumpHostCredentials {
   publicKey?: string;
   keyId?: string;
   keySource?: SSHKey["source"];
+  hashicorpVault?: Host["hashicorpVault"];
   label?: string;
   proxy?: ProxyConfig;
   identityFilePaths?: string[];
@@ -81,6 +82,7 @@ export interface SshConnectionCredentials {
   publicKey?: string;
   keyId?: string;
   keySource?: SSHKey["source"];
+  hashicorpVault?: Host["hashicorpVault"];
   proxy?: ProxyConfig;
   jumpHosts?: SshJumpHostCredentials[];
   identityFilePaths?: string[];
@@ -208,8 +210,14 @@ export const buildSshConnectionCredentials = ({
         passphrase: jumpAuth.passphrase,
       });
       const jumpAgentAuth = resolveBridgeSshAgentAuth(jumpHost, jumpKey, jumpAuth.authMethod);
+      const hasConfiguredJumpVaultKey = jumpAuth.authMethod !== "password"
+        && jumpHost.hashicorpVault?.enabled === true
+        && Boolean(jumpHost.hashicorpVault.secretPath?.trim());
       const hasJumpKeyMaterial = Boolean(
-        jumpAgentAuth.useSshAgent || jumpKeyAuth.privateKey || jumpKeyAuth.identityFilePaths?.length,
+        jumpAgentAuth.useSshAgent
+        || jumpKeyAuth.privateKey
+        || jumpKeyAuth.identityFilePaths?.length
+        || hasConfiguredJumpVaultKey,
       );
       const hasUnreadableJumpCredential =
         isEncryptedCredentialPlaceholder(jumpAuth.password) ||
@@ -241,6 +249,7 @@ export const buildSshConnectionCredentials = ({
         publicKey: jumpKey?.publicKey,
         keyId: jumpAuth.keyId,
         keySource: jumpKey?.source,
+        hashicorpVault: jumpHost.hashicorpVault,
         label: jumpHost.label,
         proxy: hasUsableProxyConfig(jumpHost.proxyConfig)
           ? resolveProxyConfigAuth(jumpHost.proxyConfig, identities)
@@ -274,9 +283,15 @@ export const buildSshConnectionCredentials = ({
     passphrase: resolved.passphrase,
   });
   const targetAgentAuth = resolveBridgeSshAgentAuth(host, key, resolved.authMethod);
+  const hasConfiguredVaultKey = resolved.authMethod !== "password"
+    && host.hashicorpVault?.enabled === true
+    && Boolean(host.hashicorpVault.secretPath?.trim());
   const password = sanitizeCredentialValue(resolved.password);
   const hasKeyMaterial = Boolean(
-    targetAgentAuth.useSshAgent || keyAuth.privateKey || keyAuth.identityFilePaths?.length,
+    targetAgentAuth.useSshAgent
+    || keyAuth.privateKey
+    || keyAuth.identityFilePaths?.length
+    || hasConfiguredVaultKey,
   );
   const hasUnreadableCredential =
     isEncryptedCredentialPlaceholder(resolved.password) ||
@@ -308,6 +323,7 @@ export const buildSshConnectionCredentials = ({
     publicKey: key?.publicKey,
     keyId: resolved.keyId,
     keySource: key?.source,
+    hashicorpVault: host.hashicorpVault,
     proxy: proxyConfig,
     jumpHosts: jumpHosts && jumpHosts.length > 0 ? jumpHosts : undefined,
     identityFilePaths: keyAuth.identityFilePaths,

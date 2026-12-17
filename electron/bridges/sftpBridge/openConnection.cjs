@@ -283,7 +283,25 @@ function createOpenConnectionApi(ctx) {
             typeof jump.certificate === "string" && jump.certificate.trim().length > 0;
 
           const { enhanceAuthOptionsForFido, looksLikeSkOpenSshMaterial } = require("../sshAuthHelper.cjs");
-          const prep = await enhanceAuthOptionsForFido(jump, sender);
+          const vaultConfig = jump.hashicorpVault;
+          const useVaultKey = jump.authMethod !== "password"
+            && vaultConfig?.enabled === true
+            && hashicorpVaultBridge.hasConfiguredSecretPath(vaultConfig);
+          const vaultPrivateKey = useVaultKey
+            ? await hashicorpVaultBridge.fetchPrivateKey(vaultConfig, {
+              onLoginStart: () => sendSftpProgress(
+                sender, connId, hopLabel, "auth-attempt", "waiting for Vault login...",
+              ),
+              onLoginEnd: () => sendSftpProgress(
+                sender, connId, hopLabel, "auth-attempt", "Vault login completed",
+              ),
+            })
+            : null;
+          const privateKeyForAuth = vaultPrivateKey ?? jump.privateKey;
+          const prep = await enhanceAuthOptionsForFido(
+            vaultPrivateKey ? { ...jump, privateKey: vaultPrivateKey } : jump,
+            sender,
+          );
           const isFido = prep.useFidoAgent === true;
           const systemAuthAgent = (hasCertificate && !isFido)
             ? null
@@ -292,7 +310,7 @@ function createOpenConnectionApi(ctx) {
               `[SFTP Chain] Hop ${i + 1}:`,
             );
     
-          const identityFile = !jump.privateKey && !systemAuthAgent
+          const identityFile = !privateKeyForAuth && !systemAuthAgent
             ? await loadFirstIdentityFileForAuth({
               sender,
               identityFilePaths: jump.identityFilePaths,
@@ -308,16 +326,16 @@ function createOpenConnectionApi(ctx) {
               },
             })
             : null;
-          const inlineKey = jump.privateKey
-            && !systemAuthAgent
-            && !looksLikeSkOpenSshMaterial(jump.privateKey)
+          const inlineKey = privateKeyForAuth
+            && (!systemAuthAgent || vaultPrivateKey)
+            && !looksLikeSkOpenSshMaterial(privateKeyForAuth)
             ? await preparePrivateKeyForAuth({
               sender,
-              privateKey: jump.privateKey,
-              keyId: jump.keyId,
-              keyName: jump.keyId || jump.label || jump.username,
+              privateKey: privateKeyForAuth,
+              keyId: vaultPrivateKey ? undefined : jump.keyId,
+              keyName: vaultPrivateKey ? "HashiCorp Vault" : jump.keyId || jump.label || jump.username,
               hostname: hopLabel,
-              initialPassphrase: jump.passphrase,
+              initialPassphrase: vaultPrivateKey ? undefined : jump.passphrase,
               sessionId: connId, passphraseSignal: options.abortSignal,
               logPrefix: `[SFTP Chain] Hop ${i + 1}:`,
             })
@@ -1285,7 +1303,25 @@ function createOpenConnectionApi(ctx) {
       let isFido = false;
       try {
         const { enhanceAuthOptionsForFido, looksLikeSkOpenSshMaterial } = require("../sshAuthHelper.cjs");
-        const prep = await enhanceAuthOptionsForFido(options, event.sender);
+        const vaultConfig = options.hashicorpVault;
+        const useVaultKey = options.authMethod !== "password"
+          && vaultConfig?.enabled === true
+          && hashicorpVaultBridge.hasConfiguredSecretPath(vaultConfig);
+        const vaultPrivateKey = useVaultKey
+          ? await hashicorpVaultBridge.fetchPrivateKey(vaultConfig, {
+            onLoginStart: () => sendSftpProgress(
+              event.sender, connId, options.hostname, "auth-attempt", "waiting for Vault login...",
+            ),
+            onLoginEnd: () => sendSftpProgress(
+              event.sender, connId, options.hostname, "auth-attempt", "Vault login completed",
+            ),
+          })
+          : null;
+        const privateKeyForAuth = vaultPrivateKey ?? options.privateKey;
+        const prep = await enhanceAuthOptionsForFido(
+          vaultPrivateKey ? { ...options, privateKey: vaultPrivateKey } : options,
+          event.sender,
+        );
         isFido = prep.useFidoAgent === true;
         systemAuthAgent = (hasCertificate && !isFido)
           ? null
@@ -1293,7 +1329,7 @@ function createOpenConnectionApi(ctx) {
             prep,
             "[SFTP]",
           );
-        identityFile = !options.privateKey && !systemAuthAgent
+        identityFile = !privateKeyForAuth && !systemAuthAgent
           ? await loadFirstIdentityFileForAuth({
             sender: event.sender,
             identityFilePaths: options.identityFilePaths,
@@ -1309,16 +1345,16 @@ function createOpenConnectionApi(ctx) {
             },
           })
           : null;
-        inlineKey = options.privateKey
-          && !systemAuthAgent
-          && !looksLikeSkOpenSshMaterial(options.privateKey)
+        inlineKey = privateKeyForAuth
+          && (!systemAuthAgent || vaultPrivateKey)
+          && !looksLikeSkOpenSshMaterial(privateKeyForAuth)
           ? await preparePrivateKeyForAuth({
             sender: event.sender,
-            privateKey: options.privateKey,
-            keyId: options.keyId,
-            keyName: options.keyId || options.username,
+            privateKey: privateKeyForAuth,
+            keyId: vaultPrivateKey ? undefined : options.keyId,
+            keyName: vaultPrivateKey ? "HashiCorp Vault" : options.keyId || options.username,
             hostname: options.hostname,
-            initialPassphrase: options.passphrase,
+            initialPassphrase: vaultPrivateKey ? undefined : options.passphrase,
               sessionId: connId, passphraseSignal: options.abortSignal,
             logPrefix: "[SFTP]",
           })

@@ -26,8 +26,9 @@ function makeKnownHost(id, hostname, rawKey) {
   };
 }
 
-function loadSftpBridgeWithMockedClients(t) {
+function loadSftpBridgeWithMockedClients(t, { vaultBridge } = {}) {
   const bridgePath = require.resolve("./sftpBridge.cjs");
+  const realAuthHelper = require("./sshAuthHelper.cjs");
   const originalLoad = Module._load;
 
   class MockJumpClient extends EventEmitter {
@@ -156,6 +157,19 @@ function loadSftpBridgeWithMockedClients(t) {
     if (request === "ssh2-sftp-client") {
       return MockSftpClient;
     }
+    if (request === "./hashicorpVaultBridge.cjs" && vaultBridge) {
+      return vaultBridge;
+    }
+    if (
+      vaultBridge
+      && (request === "./sshAuthHelper.cjs" || request.endsWith("/sshAuthHelper.cjs"))
+    ) {
+      return {
+        ...realAuthHelper,
+        findAllDefaultPrivateKeys: async () => [],
+        preparePrivateKeyForAuth: async ({ privateKey }) => ({ privateKey }),
+      };
+    }
     return originalLoad.call(this, request, parent, isMain);
   };
 
@@ -272,6 +286,61 @@ test("SFTP jump-host chains verify hop and target host keys against known hosts"
   assert.deepEqual(
     sender.sent.filter((message) => message.channel === "netcatty:host-key:verify"),
     [],
+  );
+});
+
+test("SFTP chain authentication uses HashiCorp Vault keys for jump and target hosts", async (t) => {
+  const fetchedPaths = [];
+  const { bridge, MockJumpClient, MockSftpClient } = loadSftpBridgeWithMockedClients(t, {
+    vaultBridge: {
+      hasConfiguredSecretPath: (config) => Boolean(config.secretPath?.trim()),
+      fetchPrivateKey: async (config) => {
+        fetchedPaths.push(config.secretPath);
+        return `VAULT SSH PRIVATE KEY: ${config.secretPath}`;
+      },
+    },
+  });
+  const sender = makeSender();
+  const jumpVaultConfig = {
+    enabled: true,
+    address: "https://vault.example.com",
+    secretPath: "bastions/jump",
+  };
+  const targetVaultConfig = {
+    enabled: true,
+    address: "https://vault.example.com",
+    secretPath: "apps/target",
+  };
+
+  bridge.init({ sftpClients: new Map(), sessions: new Map(), electronModule: {} });
+  await bridge.openSftp(
+    { sender },
+    {
+      sessionId: "sftp-vault-jump",
+      hostname: "target.example.com",
+      port: 22,
+      username: "alice",
+      authMethod: "key",
+      hashicorpVault: targetVaultConfig,
+      verifyHostKeys: false,
+      jumpHosts: [{
+        hostname: "bastion.example.com",
+        port: 22,
+        username: "jump",
+        authMethod: "key",
+        hashicorpVault: jumpVaultConfig,
+      }],
+    },
+  );
+
+  assert.deepEqual(fetchedPaths, ["bastions/jump", "apps/target"]);
+  assert.equal(
+    MockJumpClient.instances[0].connectOpts.privateKey,
+    "VAULT SSH PRIVATE KEY: bastions/jump",
+  );
+  assert.equal(
+    MockSftpClient.instances[0].client.connectOpts.privateKey,
+    "VAULT SSH PRIVATE KEY: apps/target",
   );
 });
 

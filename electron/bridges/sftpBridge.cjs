@@ -76,6 +76,7 @@ function getSshAuthHelper() {
 const fileWatcherBridge = require("./fileWatcherBridge.cjs");
 const keyboardInteractiveHandler = require("./keyboardInteractiveHandler.cjs");
 const passphraseHandler = require("./passphraseHandler.cjs");
+const hashicorpVaultBridge = require("./hashicorpVaultBridge.cjs");
 const hostKeyVerifier = require("./hostKeyVerifier.cjs");
 const tempDirBridge = require("./tempDirBridge.cjs");
 const createProxySocket = (...args) => getProxyUtils().createProxySocket(...args);
@@ -2490,6 +2491,7 @@ function getOpenConnectionApi() {
       get SftpClient() { return getSftpClientCtor(); },
       get SSHClient() { return getSshClientCtor(); },
       get NetcattyAgent() { return getNetcattyAgentCtor(); },
+      hashicorpVaultBridge,
       keyboardInteractiveHandler, passphraseHandler,
       hostKeyVerifier,
       fs, path, net, Buffer, process, console, setTimeout, clearTimeout,

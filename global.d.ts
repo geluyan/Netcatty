@@ -46,6 +46,13 @@ declare global {
     promptPattern?: string;
   }
 
+  interface HashicorpVaultConfig {
+    enabled: boolean;
+    address?: string;
+    oidcPath?: string;
+    secretPath?: string;
+  }
+
   // Jump host configuration for SSH tunneling
   interface NetcattyJumpHost {
     hostname: string;

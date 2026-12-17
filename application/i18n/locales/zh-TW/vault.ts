@@ -1431,5 +1431,18 @@ export const zhTWVaultMessages: Messages = {
   'sftp.context.openInExternalEditor': '在 {editor} 中開啟',
   'hostDetails.externalEditorShellIntegration': '於此工作階段啟用外部編輯器指令',
   'hostDetails.externalEditorShellIntegration.desc': '透過 ~/.netcatty/bin 僅於目前 Netcatty 終端機工作階段啟用 `zed` / `ncedit`（支援 tmux），不修改 ~/.bashrc 或 ~/.zshrc。',
-
+  
+  // Settings -> HashiCorp Vault
+  'hostDetails.section.hashicorpVault': 'HashiCorp Vault',
+  'hostDetails.hashicorpVault': '從 HashiCorp Vault 載入 SSH 金鑰',
+  'hostDetails.hashicorpVault.desc': '連線時從 HashiCorp Vault 取得金鑰。如果金鑰已續期,則重新驗證並重新讀取金鑰。',
+  'hostDetails.hashicorpVault.address': 'Vault 位址',
+  'hostDetails.hashicorpVault.address.desc': '選填。留空則使用「設定 > HashiCorp Vault」中的 Vault 位址。只有在此主機需要使用其他 Vault 伺服器時才需填寫。',
+  'hostDetails.hashicorpVault.secretPath': '金鑰路徑',
+  'hostDetails.hashicorpVault.secretPath.desc': 'KV v2 路徑',
+  'settings.hashicorpVault.title': 'HashiCorp Vault',
+  'settings.hashicorpVault.address': 'Vault 位址',
+  'settings.hashicorpVault.address.desc': '預設的 Vault 伺服器 URL。可在主機設定中覆寫。',
+  'settings.hashicorpVault.oidcPath': 'OIDC 驗證方法',
+  'settings.hashicorpVault.oidcPath.desc': '用於登入的 OIDC 掛載路徑（vault login -method=oidc -path=...）。',
 };

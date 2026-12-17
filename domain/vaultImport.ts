@@ -177,6 +177,15 @@ export interface VaultImportResult {
   keyPassphraseCandidates?: VaultHostKeyPassphrase[];
 }
 
+type HashicorpVaultCsvConfig = NonNullable<Host["hashicorpVault"]>;
+
+const parseCsvBoolean = (value: string): boolean | undefined => {
+  const normalized = value.trim().toLowerCase();
+  if (["true", "yes", "1"].includes(normalized)) return true;
+  if (["false", "no", "0"].includes(normalized)) return false;
+  return undefined;
+};
+
 export type VaultImportDestination =
   | { mode: "preserve" }
   | { mode: "group"; group: string };
@@ -694,6 +703,20 @@ const importFromCsv = (
   const proxyJumpIdx = findExactHeaderIndex(header, ["proxyjump"]);
   const localShellIdx = findExactHeaderIndex(header, ["localshell"]);
   const inputCompatibilityIdx = findExactHeaderIndex(header, ["sshinputcompatibility"]);
+  const vaultEnabledIdx = findExactHeaderIndex(header, ["vaultenabled"]);
+  const vaultAddressIdx = findExactHeaderIndex(header, ["vaultaddress"]);
+  const vaultSecretPathIdx = findExactHeaderIndex(header, ["vaultsecretpath"]);
+  const readVaultConfig = (row: string[]): HashicorpVaultCsvConfig | undefined => {
+    const cell = (idx: number) => (idx >= 0 ? (row[idx] ?? "").trim() : "");
+    const config: Partial<HashicorpVaultCsvConfig> = {};
+    const enabled = parseCsvBoolean(cell(vaultEnabledIdx));
+    if (enabled !== undefined) config.enabled = enabled;
+    const address = cell(vaultAddressIdx);
+    if (address) config.address = address;
+    const secretPath = cell(vaultSecretPathIdx);
+    if (secretPath) config.secretPath = secretPath;
+    return Object.keys(config).length > 0 ? config as HashicorpVaultCsvConfig : undefined;
+  };
   const passphraseIdx = keyPathIdx >= 0 ? explicitPassphraseIdx : -1;
   const exactPasswordIdx = findExactHeaderIndex(header, ["password", "pass", "passwd"]);
   const fuzzyNamedPasswordIdx = findHeaderIndex(header, ["password", "passwd"]);
@@ -845,6 +868,8 @@ const importFromCsv = (
     }
     if (proxyConfig) host.proxyConfig = proxyConfig;
     if (directProxy) host.directProxy = true;
+    const hashicorpVault = readVaultConfig(row);
+    if (hashicorpVault) host.hashicorpVault = hashicorpVault;
     if (localShellSpec && protocol === "local") {
       if (localShellSpec.shell) host.localShell = localShellSpec.shell;
       if (localShellSpec.shellArgs) host.localShellArgs = localShellSpec.shellArgs;

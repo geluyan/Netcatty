@@ -83,7 +83,8 @@
     "test:xterm-keyword-highlight-performance": "electron scripts/xterm-keyword-highlight-performance.live.test.cjs",
     "test:xterm-keyword-highlight-throughput": "electron scripts/xterm-keyword-highlight-throughput.live.test.cjs",
     "build:plugin-view-examples": "node scripts/build-plugin-view-examples.mjs",
-    "test:plugin-host-drawn:electron": "electron electron/plugins/hostReactUi.live.test.cjs"
+    "test:plugin-host-drawn:electron": "electron electron/plugins/hostReactUi.live.test.cjs",
+    "test:hashicorp-vault": "node --test domain/hashicorpVault.test.ts domain/vaultImport/csvExport.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.956.0",

@@ -1486,4 +1486,17 @@ export const ruVaultMessages: Messages = {
   'hostDetails.externalEditorShellIntegration': 'Включить команды внешнего редактора в этой сессии',
   'hostDetails.externalEditorShellIntegration.desc': 'Добавляет `zed` / `ncedit` из ~/.netcatty/bin в PATH только для этой сессии терминала Netcatty (включая tmux), не изменяя ~/.bashrc и ~/.zshrc.',
 
+  // Settings -> HashiCorp Vault
+  'hostDetails.section.hashicorpVault': 'HashiCorp Vault',
+  'hostDetails.hashicorpVault': 'Загружать SSH-ключ из HashiCorp Vault',
+  'hostDetails.hashicorpVault.desc': 'Получать ключ из HashiCorp Vault при подключении. Если ключ был обновлён, выполняется повторная аутентификация и повторное чтение ключа.',
+  'hostDetails.hashicorpVault.address': 'Адрес Vault',
+  'hostDetails.hashicorpVault.address.desc': 'Необязательно. Оставьте пустым, чтобы использовать адрес Vault из Настройки > HashiCorp Vault. Заполните, только если этому хосту нужен другой сервер Vault.',
+  'hostDetails.hashicorpVault.secretPath': 'Путь к секрету',
+  'hostDetails.hashicorpVault.secretPath.desc': 'Путь KV v2',
+  'settings.hashicorpVault.title': 'HashiCorp Vault',
+  'settings.hashicorpVault.address': 'Адрес Vault',
+  'settings.hashicorpVault.address.desc': 'URL сервера Vault по умолчанию. Можно переопределить в настройках хоста.',
+  'settings.hashicorpVault.oidcPath': 'Метод аутентификации OIDC',
+  'settings.hashicorpVault.oidcPath.desc': 'Путь монтирования OIDC, используемый для входа (vault login -method=oidc -path=...).',
 };

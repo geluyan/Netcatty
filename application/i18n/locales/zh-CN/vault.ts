@@ -1432,4 +1432,17 @@ export const zhCNVaultMessages: Messages = {
   'hostDetails.externalEditorShellIntegration': '在此会话中启用外部编辑器命令',
   'hostDetails.externalEditorShellIntegration.desc': '通过 ~/.netcatty/bin 仅在当前 Netcatty 终端会话中启用 `zed` / `ncedit`（支持 tmux），不修改 ~/.bashrc 或 ~/.zshrc。',
 
+  // Settings -> HashiCorp Vault
+  'hostDetails.section.hashicorpVault': 'HashiCorp Vault',
+  'hostDetails.hashicorpVault': '从 HashiCorp Vault 加载 SSH 密钥',
+  'hostDetails.hashicorpVault.desc': '连接时从 HashiCorp Vault 获取密钥。如果密钥已续期,则重新认证并重新读取密钥。',
+  'hostDetails.hashicorpVault.address': 'Vault 地址',
+  'hostDetails.hashicorpVault.address.desc': '可选。留空则使用「设置 > HashiCorp Vault」中的 Vault 地址。仅当此主机需要使用其他 Vault 服务器时才填写。',
+  'hostDetails.hashicorpVault.secretPath': '密钥路径',
+  'hostDetails.hashicorpVault.secretPath.desc': 'KV v2 路径',
+  'settings.hashicorpVault.title': 'HashiCorp Vault',
+  'settings.hashicorpVault.address': 'Vault 地址',
+  'settings.hashicorpVault.address.desc': '默认 Vault 服务器 URL。可在主机配置中覆盖。',
+  'settings.hashicorpVault.oidcPath': 'OIDC 认证方法',
+  'settings.hashicorpVault.oidcPath.desc': '用于登录的 OIDC 挂载路径（vault login -method=oidc -path=...）。',
 };

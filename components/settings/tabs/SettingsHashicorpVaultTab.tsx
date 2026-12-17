@@ -1,0 +1,52 @@
+/**
+ * Settings HashiCorp Vault Tab - global defaults for hosts that read SSH keys from Vault.
+ */
+import React from "react";
+import { useI18n } from "../../../application/i18n/I18nProvider";
+import { useHashicorpVaultGlobalSettings } from "../../../application/state/useHashicorpVaultGlobalSettings";
+import { DEFAULT_HASHICORP_VAULT_OIDC_PATH } from "../../../domain/hashicorpVault";
+import { Input } from "../../ui/input";
+import { SectionHeader, SettingCard, SettingRow, SettingsAnchor, SettingsTabContent } from "../settings-ui";
+
+const SettingsHashicorpVaultTab: React.FC = () => {
+  const { t } = useI18n();
+  const { settings, updateSettings } = useHashicorpVaultGlobalSettings();
+
+  return (
+    <SettingsTabContent value="hashicorp-vault">
+      <SectionHeader title={t("settings.hashicorpVault.title")} />
+      <SettingCard divided>
+        <SettingsAnchor anchorId="hashicorp-vault-address">
+          <SettingRow
+            label={t("settings.hashicorpVault.address")}
+            description={t("settings.hashicorpVault.address.desc")}
+          >
+            <Input
+              className="h-8 w-72 font-mono text-xs"
+              placeholder="https://vault.example.com"
+              value={settings.address}
+              onChange={(event) => updateSettings({ address: event.target.value })}
+            />
+          </SettingRow>
+        </SettingsAnchor>
+        <SettingsAnchor anchorId="hashicorp-vault-oidc-path">
+          <SettingRow
+            label={t("settings.hashicorpVault.oidcPath")}
+            description={t("settings.hashicorpVault.oidcPath.desc")}
+          >
+            <div className="flex items-center gap-2">
+              <Input
+                className="h-8 w-40 font-mono text-xs"
+                placeholder={DEFAULT_HASHICORP_VAULT_OIDC_PATH}
+                value={settings.oidcPath}
+                onChange={(event) => updateSettings({ oidcPath: event.target.value })}
+              />
+            </div>
+          </SettingRow>
+        </SettingsAnchor>
+      </SettingCard>
+    </SettingsTabContent>
+  );
+};
+
+export default SettingsHashicorpVaultTab;

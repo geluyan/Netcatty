@@ -1467,4 +1467,17 @@ export const enVaultMessages: Messages = {
   'hostDetails.externalEditorShellIntegration': 'Enable external editor commands in this session',
   'hostDetails.externalEditorShellIntegration.desc': 'Expose `zed` / `ncedit` via ~/.netcatty/bin for this Netcatty terminal session only (including tmux) without modifying ~/.bashrc or ~/.zshrc.',
 
+  // Settings -> HashiCorp Vault
+  'hostDetails.section.hashicorpVault': 'HashiCorp Vault',
+  'hostDetails.hashicorpVault': 'Load SSH Key from HashiCorp Vault',
+  'hostDetails.hashicorpVault.desc': 'Fetch the key from Hashicorp Vault during connect. Re-authenticates and re-reads the key if it was renewed.',
+  'hostDetails.hashicorpVault.address': 'Vault Address',
+  'hostDetails.hashicorpVault.address.desc': 'Optional. Leave empty to use the Vault Address from Settings > HashiCorp Vault. Fill in only to use a different Vault server for this host.',
+  'hostDetails.hashicorpVault.secretPath': 'Secret Path',
+  'hostDetails.hashicorpVault.secretPath.desc': 'KV v2 path',
+  'settings.hashicorpVault.title': 'HashiCorp Vault',
+  'settings.hashicorpVault.address': 'Server Address',
+  'settings.hashicorpVault.address.desc': 'Full URL of the HashiCorp Vault server, e.g., https://vault.example.com.',
+  'settings.hashicorpVault.oidcPath': 'OIDC Path',
+  'settings.hashicorpVault.oidcPath.desc': 'Path used for OIDC authentication (vault login -method=oidc -path=...).',
 };

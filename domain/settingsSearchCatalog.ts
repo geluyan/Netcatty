@@ -11,6 +11,7 @@ export const SETTINGS_TAB_IDS = [
   "file-associations",
   "ai",
   "sync",
+  "hashicorp-vault",
   "system",
   "plugins",
 ] as const;
@@ -1682,6 +1683,15 @@ export const SETTINGS_SEARCH_CATALOG: readonly SettingsSearchEntry[] = [
     labelKey: "settings.plugins.title",
     descriptionKey: "settings.plugins.description",
     keywords: ["extension", "plugin", "插件"],
+  },
+
+  // Hashicorp Vault
+  {
+    id: "hashicorp-vault-root",
+    tab: "hashicorp-vault",
+    labelKey: "settings.hashicorpVault.title",
+    descriptionKey: "settings.hashicorpVault.title",
+    keywords: ["vault", "hashicorp", "插件", "oidc"],
   },
 ];
 

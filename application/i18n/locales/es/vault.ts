@@ -1467,4 +1467,17 @@ export const esVaultMessages: Messages = {
   'hostDetails.externalEditorShellIntegration': 'Habilitar comandos de editor externo en esta sesión',
   'hostDetails.externalEditorShellIntegration.desc': 'Activa `zed` / `ncedit` desde ~/.netcatty/bin solo para esta sesión de terminal de Netcatty (incluido tmux), sin modificar ~/.bashrc ni ~/.zshrc.',
 
+  // Settings -> HashiCorp Vault
+  'hostDetails.section.hashicorpVault': 'HashiCorp Vault',
+  'hostDetails.hashicorpVault': 'Cargar clave SSH desde HashiCorp Vault',
+  'hostDetails.hashicorpVault.desc': 'Obtiene la clave de HashiCorp Vault durante la conexión. Vuelve a autenticarse y relee la clave si fue renovada.',
+  'hostDetails.hashicorpVault.address': 'Dirección de Vault',
+  'hostDetails.hashicorpVault.address.desc': 'Opcional. Déjalo vacío para usar la dirección de Vault de Ajustes > HashiCorp Vault. Complétalo solo para usar otro servidor Vault en este host.',
+  'hostDetails.hashicorpVault.secretPath': 'Ruta del secreto',
+  'hostDetails.hashicorpVault.secretPath.desc': 'Ruta KV v2',
+  'settings.hashicorpVault.title': 'HashiCorp Vault',
+  'settings.hashicorpVault.address': 'Dirección de Vault',
+  'settings.hashicorpVault.address.desc': 'URL predeterminada del servidor Vault. Se puede sobrescribir en la configuración del host.',
+  'settings.hashicorpVault.oidcPath': 'Método de autenticación OIDC',
+  'settings.hashicorpVault.oidcPath.desc': 'Ruta de montaje OIDC utilizada para iniciar sesión (vault login -method=oidc -path=...).',
 };

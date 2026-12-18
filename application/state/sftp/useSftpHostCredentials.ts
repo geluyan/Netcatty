@@ -1,17 +1,7 @@
 import { useCallback } from "react";
 import type { Host, Identity, KnownHost, SSHKey, TerminalSettings } from "../../../domain/models";
-import { resolveHashicorpVaultConfig } from "../../../domain/hashicorpVault";
 import { buildSshConnectionCredentials } from "../../../domain/sshConnectionCredentials";
-import { readHashicorpVaultGlobalSettings } from "../../../infrastructure/services/hashicorpVaultGlobalSettings";
-
-const resolveHostHashicorpVaultConfig = (config: Host["hashicorpVault"]) => {
-  if (!config?.enabled || !config.secretPath?.trim()) return config;
-  return resolveHashicorpVaultConfig(
-    { ...config, secretPath: config.secretPath.trim() },
-    readHashicorpVaultGlobalSettings(),
-  );
-};
-
+import { resolveHostHashicorpVaultConfig } from "../../../infrastructure/services/hashicorpVaultGlobalSettings";
 interface UseSftpHostCredentialsParams {
   hosts: Host[];
   keys: SSHKey[];

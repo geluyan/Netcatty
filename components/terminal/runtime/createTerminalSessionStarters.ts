@@ -66,8 +66,7 @@ import { resolveHostSshConnectionTimeouts } from "../../../domain/sshConnectionT
 import { isPluginHostProtocol, sanitizePluginConnection } from "../../../domain/pluginConnection";
 import { hydrateVaultStoredKeys } from "../../../infrastructure/persistence/secureFieldAdapter";
 import { buildSftpHostCredentials } from "../../../application/state/sftp/useSftpHostCredentials";
-import { resolveHashicorpVaultConfig } from "../../../domain/hashicorpVault";
-import { readHashicorpVaultGlobalSettings } from "../../../infrastructure/services/hashicorpVaultGlobalSettings";
+import { resolveHostHashicorpVaultConfig } from "../../../infrastructure/services/hashicorpVaultGlobalSettings";
 
 const collectConnectKeyIds = (
   host: Host,
@@ -91,14 +90,6 @@ const collectConnectKeyIds = (
   addHostKeyId(host, pendingAuth);
   for (const jumpHost of jumpHosts) addHostKeyId(jumpHost);
   return ids;
-};
-
-const resolveHostHashicorpVaultConfig = (config: Host["hashicorpVault"]) => {
-  if (!config?.enabled || !config.secretPath?.trim()) return config;
-  return resolveHashicorpVaultConfig(
-    { ...config, secretPath: config.secretPath.trim() },
-    readHashicorpVaultGlobalSettings(),
-  );
 };
 
 const hydrateConnectKeysIfNeeded = (

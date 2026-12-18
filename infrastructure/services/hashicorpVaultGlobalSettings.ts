@@ -1,4 +1,6 @@
 import { localStorageAdapter } from "../persistence/localStorageAdapter";
+import type { Host} from "../../domain/models";
+import { resolveHashicorpVaultConfig } from "../../domain/hashicorpVault";
 import {
   STORAGE_KEY_HASHICORP_VAULT_ADDRESS,
   STORAGE_KEY_HASHICORP_VAULT_OIDC_PATH,
@@ -24,4 +26,14 @@ export const writeHashicorpVaultGlobalSettings = (
   if (patch.oidcPath !== undefined) {
     localStorageAdapter.writeString(STORAGE_KEY_HASHICORP_VAULT_OIDC_PATH, patch.oidcPath);
   }
+};
+
+export const resolveHostHashicorpVaultConfig = (config: Host['hashicorpVault']) => {
+  // If the host config is not enabled or the secret path is empty, return it as is.
+  if (!config?.enabled || !config.secretPath?.trim()) return config;
+  // Otherwise, resolve the host config with global settings retrieved from local storage.
+  return resolveHashicorpVaultConfig(
+    { ...config, secretPath: config.secretPath.trim() },
+    readHashicorpVaultGlobalSettings(),
+  );
 };

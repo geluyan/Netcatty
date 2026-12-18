@@ -96,7 +96,9 @@ export const HostDetailsAdvancedSections: React.FC<HostDetailsAdvancedSectionsPr
   };
   const inheritedStartupCommandRunMode = effectiveGroupDefaults?.startupCommandRunMode ?? "paste";
   const effectiveStartupCommandRunMode = form.startupCommandRunMode ?? inheritedStartupCommandRunMode;
-  const systemSshAgentSupported = effectiveAuthMethod === "auto" || effectiveAuthMethod === "key";
+  // Determine if the system SSH agent is supported based on the effective authentication method and Hashicorp Vault configuration.
+  // When Hashicorp Vault is enabled for the host, the system SSH agent is not supported and disabled in the host settings.
+  const systemSshAgentSupported = (effectiveAuthMethod === "auto" || effectiveAuthMethod === "key") && !form.hashicorpVault?.enabled;
   const systemSshAgentEnabled = effectiveAuthMethod === "auto"
     ? form.useSshAgent !== false
     : effectiveAuthMethod === "key" && form.useSshAgent === true;
@@ -394,6 +396,7 @@ export const HostDetailsAdvancedSections: React.FC<HostDetailsAdvancedSectionsPr
             enabled={!!form.hashicorpVault?.enabled}
             onToggle={() => setForm((previous: typeof form) => ({
               ...previous,
+              useSshAgent: false,
               hashicorpVault: {
                 ...previous.hashicorpVault,
                 enabled: !previous.hashicorpVault?.enabled,
